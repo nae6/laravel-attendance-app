@@ -17,6 +17,8 @@
 
 メジャー・マイナーバージョンの変更、詳細な脆弱性調査、互換性に問題がある場合は、[セキュリティ更新手順書](security-update.md) を参照する。
 
+複雑な依存解決や間接依存の更新は [Composer依存パッケージの手順書](composer-security-update.md)、OSパッケージの修正判定やDigestの確認は [Docker・OSパッケージの手順書](docker-security-update.md) に従う。共通の影響評価・記録ルールはセキュリティ更新手順書を正とする。
+
 ### 基本方針
 
 - 更新対象を必要最小限に限定する。
@@ -47,7 +49,7 @@
 
 ### 3.2 GitHub Issueの作成
 
-以下の内容を記載したIssueを作成する。
+既存Issueを確認し、該当するIssueがなければ以下の内容を記載したIssueを作成する。
 
 - 更新対象と更新前後のバージョン
 - 更新理由
@@ -127,7 +129,7 @@ docker scout cves local://attendance-management-php
 Laravel・Composer依存パッケージの場合：
 
 ```bash
-docker compose exec php composer audit
+docker compose exec php composer audit --locked
 ```
 
 検査結果を記録し、更新後の結果と比較できるようにする。
@@ -152,7 +154,7 @@ PHP・Composer依存パッケージのみの更新で、データベースや設
 - 更新前のDockerイメージ
 - `composer.json` と `composer.lock` の状態
 
-Dockerイメージを更新する場合は、更新前のイメージIDを確認する。
+Dockerイメージを更新する場合は、更新前のイメージIDを確認する。Digest・アーキテクチャの記録は [Docker専門手順書](docker-security-update.md) を参照する。
 
 ```bash
 docker compose images php
@@ -326,7 +328,7 @@ docker compose exec php dpkg-query -W krb5-locales libkrb5-3 libc6 openssl libxm
 Laravel・Composer依存パッケージの場合：
 
 ```bash
-docker compose exec php composer audit
+docker compose exec php composer audit --locked
 ```
 
 更新前後の結果を比較し、対象の脆弱性が解消されていることを確認する。
@@ -400,7 +402,9 @@ docker compose exec php composer install
 
 ## 8. 更新結果の記録
 
-GitHub IssueまたはPull Requestに以下を記録する。
+更新前の調査はIssueコメント、更新作業以降はPR Descriptionに記録する。Git差分がない場合はIssueに記録する。詳細は共通手順書に従う。
+
+以下を記録する。
 
 - 更新対象
 - 更新前後のバージョン
@@ -430,6 +434,9 @@ GitHub IssueまたはPull Requestに以下を記録する。
 - [ ] GitHub Issueをクローズした
 
 ## 10. 関連ドキュメント
+
+- [Docker・OSパッケージのセキュリティ更新](docker-security-update.md)
+- [Composer依存パッケージのセキュリティ更新](composer-security-update.md)
 
 - [README](README.md)
 - [セキュリティ更新手順書](security-update.md)

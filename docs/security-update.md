@@ -15,6 +15,8 @@
 - SymfonyなどのComposer依存パッケージ
 - Dockerイメージ（PHP・MySQL・Nginx・Mailpit）
 
+詳細な技術手順は [Docker・OSパッケージ](docker-security-update.md)、[Composer依存パッケージ](composer-security-update.md)、単純なパッチ更新は [パッチ更新手順書](patch-update.md) を参照する。
+
 具体的な環境構築・更新コマンドは [README](README.md)、バックアップ・復旧方法は [バックアップ・復旧手順書](backup-and-restore.md) を参照する。
 
 既知の残存脆弱性については、[GitHub Issue #144](https://github.com/nae6/laravel-attendance-app/issues/144) に記録された評価・対応方針を参照する。
@@ -68,75 +70,11 @@ docker compose exec php php -v
 
 脆弱性情報を確認したら、実際のアプリケーションが影響を受けるか調査する。
 
-### 4.1 使用バージョンの確認
+### 4.1 使用バージョン・脆弱性検査
 
-リポジトリのルートディレクトリで実行する。
+対象に応じて専門手順書に従い、実際の稼働バージョン、更新前の検査結果、攻撃成立条件を確認する。Composerは [Composer依存パッケージ](composer-security-update.md)、Docker・OSは [Docker・OSパッケージ](docker-security-update.md) を参照する。調査段階では更新や再ビルドを行わない。
 
-PHPとLaravelのバージョンを確認する。
-
-```bash
-docker compose exec php php -v
-docker compose exec php php artisan --version
-```
-
-Composerの依存パッケージを確認する。
-
-```bash
-docker compose exec php composer show --locked
-```
-
-特定のパッケージを調べる場合は、パッケージ名を指定する。
-
-```bash
-docker compose exec php composer show --locked symfony/http-foundation
-```
-
-Dockerイメージを確認する。
-
-```bash
-docker compose config --images
-```
-
-### 4.2 脆弱性検査
-
-#### Composer依存パッケージ
-
-```bash
-docker compose exec php composer audit
-```
-
-既知のセキュリティアドバイザリを確認する。
-
-#### Dockerイメージ
-
-まず、Composeで使用するイメージ名を確認する。
-
-```bash
-docker compose config --images
-```
-
-Docker Scoutで、各イメージを検査する。
-
-```bash
-docker scout quickview local://attendance-management-php
-docker scout quickview local://attendance-management-mysql
-docker scout quickview local://attendance-management-nginx
-docker scout quickview axllent/mailpit:v1.33.1
-```
-
-Critical・Highの詳細と修正版の有無を確認する。
-
-```bash
-docker scout cves local://attendance-management-php --only-severity critical,high
-```
-
-上記は現在のプロジェクト構成に基づく例である。イメージ名やタグが変更された場合は、実際の構成に合わせて指定する。
-
-検査結果では、脆弱性の件数だけでなく、対象パッケージ、CVE番号、修正版の有無を確認する。
-
-※ 検査と更新は別の作業である。`docker compose build --pull` はイメージの再ビルドを行うため、影響調査だけが目的の場合は実行しない。
-
-### 4.3 調査結果の記録
+### 4.2 調査結果の記録
 
 GitHub Issueに以下を記録する。
 
@@ -179,7 +117,7 @@ GitHub Issueに以下を記録する。
 
 既存の残存脆弱性は [Issue #144](https://github.com/nae6/laravel-attendance-app/issues/144) の評価・対応方針を参照する。
 
-READMEに記載された週次確認の運用に従い、修正版が公開された場合は対応を再検討する。
+週次確認の運用に従い、修正版が公開された場合は対応を再検討する。
 
 **残存リスクとして受容した脆弱性を、修正済みとして扱ってはならない。**
 
@@ -200,6 +138,8 @@ CVSSなどの重大度だけでなく、以下を総合して優先順位を決�
 - 情報漏えいやサービス停止などの影響
 - 修正版・緩和策の有無
 
+優先度は P0（緊急）、P1（優先）、P2（計画的）、P3（継続監視・時期検討）を目安とし、実際の影響に応じて見直す。
+
 緊急度が高いと判断した場合は、通常の更新予定を待たずに対応する。
 
 ## 6. セキュリティ更新の実施
@@ -208,7 +148,7 @@ CVSSなどの重大度だけでなく、以下を総合して優先順位を決�
 
 ### 6.1 GitHub Issueと作業ブランチ
 
-更新作業を開始する前にGitHub Issueを作成する。
+更新作業を開始する前に既存Issueを確認する。同一・後続対応は既存Issueを更新し、独立した対応が必要な場合のみ新規作成する。
 
 Issueには、対象の脆弱性、影響範囲、対応方針、作業内容、完了条件を記載する。
 
@@ -236,77 +176,9 @@ git switch -c fix/154-security-update
 
 バックアップが存在することに加え、復旧できることを確認する。
 
-### 6.3 互換性の確認
+### 6.3 互換性の確認と更新
 
-更新前に、公式のリリースノートとアップグレードガイドを確認する。
-
-特に以下を確認する。
-
-- PHPの必要バージョン
-- LaravelとComposer依存パッケージの互換性
-- PHP拡張の対応状況
-- Dockerベースイメージの変更内容
-- 設定ファイルやAPIの破壊的変更
-
-Composerの依存関係に問題がある場合は、更新を強行せず、制約の原因を調査する。
-Composer依存パッケージの更新可能状況は、以下で確認できる。
-
-```bash
-docker compose exec php composer outdated --direct
-```
-
-依存関係の制約によって更新できない場合は、`composer prohibits` などを使用して原因を調査する。
-
-メジャーバージョンを変更する場合は、`composer.json` の制約と公式アップグレードガイドを確認する。
-
-### 6.4 更新作業
-
-原則として、脆弱性の修正に必要な範囲で更新する。
-
-#### Composer依存パッケージ
-
-リポジトリのルートディレクトリで実行する。
-
-`composer.json` の制約範囲内で全体を更新する場合：
-
-```bash
-docker compose exec php composer update
-```
-
-特定のパッケージを更新する場合：
-
-```bash
-docker compose exec php composer update laravel/framework --with-all-dependencies
-```
-
-`--with-all-dependencies` は、指定したパッケージの更新に必要な依存パッケージについても、許可される範囲で更新するためのオプションである。
-
-実際の更新対象に応じて、パッケージ名を変更する。
-
-更新後は `composer.json` と `composer.lock` の差分を確認する。
-
-**プロジェクト固有の注意事項：**
-
-PHPコンテナにはGitをインストールしていない。Composerは通常dist形式でパッケージを取得するが、VCSソースからの取得が必要な依存関係ではGitが必要になる場合がある。
-
-その場合は、取得方法や実行環境を確認して対応する。
-
-#### Dockerイメージ
-
-DockerfileとCompose設定を確認し、必要なイメージを更新する。
-
-```bash
-docker compose build --pull
-docker compose up -d
-```
-
-`docker compose build --pull` はビルド時に使用するベースイメージの取得を試みる。Composeで直接指定しているイメージの更新まで一括して保証するものではない。
-
-`docker compose up -d` によってコンテナが再作成される場合があるため、データとサービスへの影響を確認してから実行する。
-
-#### 更新後の確認
-
-実際の稼働バージョンを確認し、続く「7. 更新後の検証」を実施する。
+公式リリースノート、依存関係、設定変更、ロールバック手段を確認し、必要最小限の範囲で更新する。具体的な調査・更新コマンドは対象の専門手順書に従う。単純なパッチ更新はパッチ更新手順書を利用する。
 
 ## 7. 更新後の検証
 
@@ -351,7 +223,9 @@ docker compose exec php php artisan test
 
 ### 7.4 検証結果の記録
 
-GitHub IssueまたはPull Requestに以下を記録する。
+更新前の現状確認・影響評価・更新方針はIssueコメント、更新作業以降の結果はPR Descriptionに記録する。Git管理対象ファイルに差分がない場合はIssueに全結果を記録し、不要なコミット・PRは作成しない。関連Issueで検証結果を共有し、重複記録を避ける。
+
+以下を記録する。
 
 - 更新前後のバージョン
 - 更新したパッケージ・Dockerイメージ
@@ -395,12 +269,17 @@ GitHub IssueまたはPull Requestに以下を記録する。
 - [ ] Laravel自動テストが成功した
 - [ ] 対象の脆弱性の修正状況を確認した
 - [ ] 未解消の脆弱性は理由・緩和策・再確認方針を記録した
-- [ ] Pull Requestで変更内容と検証結果を確認した
-- [ ] Pull Requestをマージし、GitHub Issueをクローズした
+- [ ] Git差分がある場合はPull Requestで変更・検証結果を確認し、マージした
+- [ ] Git差分がない場合はIssueに実行環境の変更・再現方法・検証結果を記録した
+- [ ] GitHub Issueをクローズした
 
 残存脆弱性がある場合でも、影響評価と対応方針が適切に記録され、受容判断がなされていれば、当該更新作業を完了できる。ただし、未解消の脆弱性を修正済みとは扱わない。
 
 ## 10. 関連ドキュメント
+
+- [Docker・OSパッケージのセキュリティ更新](docker-security-update.md)
+- [Composer依存パッケージのセキュリティ更新](composer-security-update.md)
+- [パッチ更新手順書](patch-update.md)
 
 - [README：環境構築・パッケージ更新・セキュリティ検査](README.md)
 - [バックアップ・復旧手順書](backup-and-restore.md)
