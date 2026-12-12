@@ -229,7 +229,7 @@ docker compose up -d
 
 Composerパッケージの更新方法、依存関係の互換性確認、更新後の検証については、[セキュリティ更新手順書](security-update.md) を参照してください。
 
-この手順は、通常の依存関係更新にも利用できます。
+この手順は、通常の依存関係更新にも利用できます。複雑な依存関係の調査・更新は [Composer依存パッケージのセキュリティ更新手順書](composer-security-update.md) を参照してください。
 
 ---
 
@@ -238,6 +238,9 @@ Composerパッケージの更新方法、依存関係の互換性確認、更新
 PHP・Composer依存パッケージ・Dockerイメージの脆弱性検査は、[セキュリティ更新手順書](security-update.md) に従って実施します。
 
 同手順書では、脆弱性情報の収集、影響調査、対応判断、更新、再検査、残存リスク管理までを扱います。
+
+- [Docker・OSパッケージのセキュリティ更新手順書](docker-security-update.md)
+- [パッチ更新手順書](patch-update.md)
 
 既存の残存脆弱性の評価と対応方針は、[Issue #144](https://github.com/nae6/laravel-attendance-app/issues/144) を参照してください。
 
@@ -287,7 +290,9 @@ php artisan test
 
 ### 3.動作確認方法
 
-事前に以下を実行し、初期データを登録してください。
+初期化を許容できる開発・検証用DBに限り、以下を実行して初期データを登録してください。
+
+**注意：** migrate:fresh は接続先DBの既存テーブルを削除します。通常のセキュリティ更新後の動作確認では実行しないでください。接続先を事前に確認し、必要なデータを保全してください。
 
 ```bash
 php artisan migrate:fresh --seed
