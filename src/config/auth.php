@@ -114,4 +114,7 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    // 認証処理の最低応答時間（マイクロ秒）
+    'timebox_duration' => 400_000,
+
 ];
