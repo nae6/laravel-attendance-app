@@ -43,6 +43,31 @@ ID指定が利用環境で解決できない場合は、同じIDを指すロー�
 
 CVE、パッケージ、導入済みバージョン、修正版、重大度の情報源、成立条件を記録する。件数だけで修正を判断しない。
 
+### 3.1 対象CVEと公式情報の照合
+
+重大度の違いによる見落としを避けるため、対象CVEを指定して全重大度で検査する。
+
+```bash
+# 例：対象CVEに置き換える（複数指定はカンマ区切り）
+docker scout cves --only-cve-id CVE-2026-141132,CVE-2026-141133 "local://$IMAGE_ID"
+```
+
+Scoutの結果と公式アドバイザリが一致しない場合は、次の順で確認する。
+
+1. CVE単位で、検査対象のパッケージ名・導入済みバージョン・重大度・修正版表示を記録する。
+2. パッケージの実際の配布元を確認する。ベースOSがDebianでも、ベンダー独自のリポジトリから導入したパッケージがDebian公式パッケージと同じ修正状況とは限らない。
+3. 配布元の公式アドバイザリ・修正済みバージョンと、稼働中のパッケージやアプリケーションの実行版を照合する。
+
+```bash
+# Debian系の例：Nginxパッケージの版と配布元
+docker compose exec nginx dpkg-query -W -f='${Package}\t${Version}\t${Maintainer}\t${Source}\n' nginx
+docker compose exec nginx nginx -v
+```
+
+公式の修正済みバージョンが実際に適用されていると確認できる場合も、Scoutの検出結果を「未検出」と書き換えず、表示差・判断根拠・再確認条件を記録する。配布元や修正状況が特定できなければ未確認として扱い、安易に検出を除外しない。
+
+実例：[#179](https://github.com/nae6/laravel-attendance-app/pull/179) ではF5配布のNginx 1.30.9を使用。公式で修正済みの6件がScoutでMedium／not fixedと表示されたため、Debian配布版との違いを確認し、[Nginx公式アドバイザリ](https://nginx.org/en/security_advisories.html)と実行版を根拠に判定した。
+
 ## 4. OSパッケージの修正状況を確認する
 
 実際のベースOSを特定してから、そのディストリビューションのアドバイザリを参照する。
@@ -64,6 +89,27 @@ docker compose exec php dpkg-query -W openssl libssl3t64
 Debianの修正版との比較には、対象OS内で `dpkg --compare-versions "$installed" ge "$fixed"` を使用する（変数には実際のバージョンを設定する）。終了コード0は比較条件が真であることを示す。同一ディストリビューション・リリース・対象パッケージの修正版と比較する。
 
 上流のバージョン番号だけで判定しない。ディストリビューションが修正をバックポートしている場合がある。OSパッケージの修正と、アプリケーションが実際にリンク・同梱するライブラリの修正を区別する。必要に応じてビルド情報やリンク情報を確認する。
+
+### 4.1 実行時のライブラリ版を確認する（OpenSSLの例）
+
+アプリケーションのビルド時に使用されたライブラリ版と、実行時に動的リンクされるライブラリ版は異なる場合がある。コンテナの再作成後、パッケージ版に加えて実行時の版とリンク先を確認する。
+
+```bash
+docker compose exec nginx nginx -V
+docker compose exec nginx openssl version
+docker compose exec nginx dpkg-query -W openssl libssl3t64
+docker compose exec nginx sh -c 'ldd /usr/sbin/nginx | grep -E "lib(ssl|crypto)"'
+
+docker compose exec php php -i | grep -E 'OpenSSL (Library|Header) Version'
+docker compose exec php dpkg-query -W openssl libssl3t64
+```
+
+- `nginx -V` の `built with OpenSSL` はビルド時の版、`running with OpenSSL` が表示される場合は実行時の版を示す。
+- PHPの `OpenSSL Library Version` は利用ライブラリ版、`Header Version` はビルド時のヘッダー版を示す。
+- `openssl version` はCLI自身の版であり、NginxやPHPがその版を使うことの証明にはならない。`ldd` は信頼できる導入済み実行ファイルのリンク先確認に利用する。静的リンク等の場合はビルド情報により別途確認する。
+- 実行時の版・配布元のパッケージ修正版・対象CVEの再検査をそろえて判定する。版の違いがあるだけで脆弱性が残っているとは判断しない。
+
+実例：[#179](https://github.com/nae6/laravel-attendance-app/pull/179) ではNginxのビルド時OpenSSLは3.5.7、実行時は3.5.10。動的リンク先とDebianの修正版 `3.5.10-1~deb13u1` の適用を確認した。
 
 ## 5. 公式イメージへの反映を確認する
 
