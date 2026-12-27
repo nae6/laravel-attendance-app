@@ -64,20 +64,15 @@ class FortifyServiceProvider extends ServiceProvider
             $user = User::where('email', $request->email)->first();
             $role = $request->login_type === UserRole::Admin->value ? UserRole::Admin : UserRole::User;
 
-            if (! $user) {
+            if (! $user || ! Hash::check($request->password, $user->password)) {
                 throw ValidationException::withMessages([
                     'email' => 'ログイン情報が登録されていません',
-                ]);
-            }
-            if ($user->role !== $role) {
-                throw ValidationException::withMessages([
-                    'role' => 'この画面からはログインできません',
                 ]);
             }
 
-            if (! Hash::check($request->password, $user->password)) {
+            if ($user->role !== $role) {
                 throw ValidationException::withMessages([
-                    'email' => 'ログイン情報が登録されていません',
+                    'role' => 'この画面からはログインできません',
                 ]);
             }
 
